@@ -48,6 +48,12 @@ function draw() {
     }
   }
 
+  // Stop the simulation when no cell is on fire anymore
+  if (!grid.some(column => column.includes(1))) {
+    noLoop();
+    return;
+  }
+
   // Create a new 2D array to store the next state
   let next = make2DArray(cols, rows);
 
@@ -76,20 +82,25 @@ function draw() {
 }
 
 function collectFirePropagation(cellsToIgnite, x, y) {
-  // Propagate the fire to adjacent cells based on the probabilityOfPropagation
-  for (let i = -1; i <= 1; i++) { // These values represent the relative positions of neighboring cells in the column direction
-    for (let j = -1; j <= 1; j++) { // These values represent the relative positions of neighboring cells in the row direction
-      let col = x + i; // Calculate the column index of the neighboring cell
-      let row = y + j; // Calculate the row index of the neighboring cell
+  // Propagate the fire to the 4 adjacent cells (up, down, left, right) based on the probabilityOfPropagation
+  const neighbors = [
+    {i: 0, j: -1}, // Up
+    {i: 0, j: 1},  // Down
+    {i: -1, j: 0}, // Left
+    {i: 1, j: 0}   // Right
+  ];
 
-      // Check if the neighboring cell is within the grid boundaries
-      if (col >= 0 && col < cols && row >= 0 && row < rows) {
-        // Check if the neighboring cell is not already on fire and not burnt
-        // Generate a random number between 0 and 1 and compare it to the probabilityOfPropagation
-        // If the random number is smaller than the probabilityOfPropagation, collect the neighboring cell to ignite
-        if (grid[col][row] == 0 && random() < probabilityOfPropagation) {
-          cellsToIgnite.push({x: col, y: row}); // Collect the neighboring cell to ignite
-        }
+  for (let n of neighbors) {
+    let col = x + n.i; // Calculate the column index of the neighboring cell
+    let row = y + n.j; // Calculate the row index of the neighboring cell
+
+    // Check if the neighboring cell is within the grid boundaries
+    if (col >= 0 && col < cols && row >= 0 && row < rows) {
+      // Check if the neighboring cell is not already on fire and not burnt
+      // Generate a random number between 0 and 1 and compare it to the probabilityOfPropagation
+      // If the random number is smaller than the probabilityOfPropagation, collect the neighboring cell to ignite
+      if (grid[col][row] == 0 && random() < probabilityOfPropagation) {
+        cellsToIgnite.push({x: col, y: row}); // Collect the neighboring cell to ignite
       }
     }
   }

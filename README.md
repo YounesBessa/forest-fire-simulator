@@ -1,47 +1,75 @@
-# Simulation de feu de forêt
+# Forest Fire Simulator
 
-Ce projet simule la propagation d'un feu de forêt en utilisant JavaScript et la bibliothèque p5.js pour le creative coding.
+A small browser simulation of a forest fire spreading across a grid, written in plain JavaScript with [p5.js](https://p5js.org/).
 
-La forêt est représentée par une grille 2D où les cellules peuvent être non brûlées (vertes), en feu (rouges) ou brûlées (grises). Le feu peut se propager aux cellules voisines en fonction d'une probabilité de propagation prédéfinie.
+> Built as a technical exercise for a job interview (February 2024). The original brief (in French) is summarised below.
 
-## Énoncé
+## The exercise
 
-L'objectif est d'implémenter une simulation de la propagation d’un feu de forêt.
+- The forest is a grid of `h x w` cells.
+- Time is discrete: the simulation advances step by step.
+- In the initial state, one or more cells are on fire.
+- If a cell is on fire at step `t`, then at step `t+1`:
+  - the fire in that cell goes out (the cell becomes ash and can never burn again);
+  - the fire has a probability `p` of spreading to **each of the 4 adjacent cells** (up, down, left, right).
+- The simulation stops when no cell is on fire anymore.
+- Grid size, initially burning cells and the propagation probability are program parameters stored in a configuration file.
 
-La forêt est représentée par une grille de dimension h x l.
+## Features
 
-La dimension temporelle est discrétisée. Le déroulement de la simulation se fait donc étape par étape.
+- Grid rendered on a canvas: green = unburnt forest, red = on fire, grey = ash.
+- Synchronous step-by-step update: the next state is computed from a snapshot of the current one, so every cell has the same chance of catching fire regardless of iteration order.
+- Fire spreads to the 4 orthogonal neighbours, each independently with probability `p`.
+- The animation stops automatically when the fire is out.
+- All parameters live in `config.json`.
 
-Dans l’état initial, une ou plusieurs cases sont en feu.
+## Tech stack
 
-Si une case est en feu à l’étape t, alors à l’étape t+1 :
+- HTML + vanilla JavaScript
+- p5.js 1.4.0 (loaded from the cdnjs CDN)
+- No build step, no dependencies to install
 
-- Le feu s'éteint dans cette case (la case est remplie de cendre et ne peut ensuite plus brûler)
+## Project structure
 
-- Et il y a une probabilité p que le feu se propage à chacune des 4 cases adjacentes
-
-La simulation s’arrête lorsqu’il n’y a plus aucune case en feu.
-
-Les dimensions de la grille, la position des cases initialement en feu, ainsi que la probabilité de propagation, sont des paramètres du programme stockés dans un fichier de configuration (format libre).
-
-## Structure du code
-
-`simulation.js`: Contient la logique principale de la simulation d'incendie.
-
-`config.json`: Fichier de configuration permettant de modifier les paramètres de simulation.
-
-## Setup
-
-1) Cloner le repository
 ```
+index.html      # Loads p5.js and the simulation script
+simulation.js   # Simulation logic (p5.js preload/setup/draw loop)
+config.json     # Simulation parameters
+```
+
+## Running it
+
+The page loads `config.json` with `fetch`/`loadJSON`, which browsers block on `file://` URLs, so serve the folder with any static file server:
+
+```sh
 git clone https://github.com/YounesBessa/forest-fire-simulator.git
+cd forest-fire-simulator
+python -m http.server 8000      # or: npx serve .
 ```
-2) Lancer un serveur de développement local
 
-3) Ouvrir le fichier HTML
-
-Ensuite la simulation se lance automatiquement. Pour la relancer il suffit de recharger la page.
+Then open <http://localhost:8000>. The simulation starts immediately; reload the page to run it again (each run is random).
 
 ## Configuration
 
-Les paramètres (dimensions de la grille, probabilité de la propagation du feu etc.) peuvent être modifiés dans le fichier `config.json`.
+`config.json`:
+
+| Key | Description |
+| --- | --- |
+| `dimensions.rows`, `dimensions.cols` | Grid size in cells |
+| `initialFire` | List of `{x, y}` cells on fire at start (`x` = column, `y` = row, 0-based) |
+| `probabilityOfPropagation` | Probability `p` (0 to 1) that fire spreads to each adjacent cell |
+| `frameRate` | Simulation steps per second |
+| `resolution` | Size of one cell in pixels |
+| `canvasWidth`, `canvasHeight` | Canvas size in pixels |
+
+With 4-neighbour spreading, values of `p` below roughly 0.5 usually die out after a few steps; the default of `0.6` gives a fire that burns most of the forest.
+
+## Limitations
+
+- `canvasWidth`/`canvasHeight` are not derived from the grid size: keep them equal to `cols * resolution` and `rows * resolution`, or part of the grid will be cropped or the canvas will have empty space.
+- `initialFire` coordinates are not validated; a cell outside the grid causes an error at startup.
+- There are no controls (pause, restart, step) and no statistics display; reload the page to restart.
+
+## Credits
+
+Written by Younès Bessa. The synchronous update (collecting cells to ignite before applying them) was contributed by [Antoine Kingue](https://github.com/AntoineKM) in PR #2.
