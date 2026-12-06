@@ -3,10 +3,61 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A forest fire spreading across a grid, step by step, with a configurable propagation probability.">
+  <title>Forest Fire Simulator</title>
+  <link rel="stylesheet" href="style.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.13/p5.min.js" integrity="sha512-b8J5nFYtXUiiPLfPrmY7MazI+vpftbpZyQX563xMG1kZJPtD9qmkTz68NQshhVHeygVUn8gJnqVypVspHlBDjA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="forest.js"></script>
   <script defer src="simulation.js"></script>
-  <title>Forest Fire Simulation</title>
 </head>
 <body>
+  <header>
+    <h1>Forest Fire Simulator</h1>
+    <p>Each step, burning cells turn to ash and set each neighbouring tree on fire with probability <em>p</em>.</p>
+  </header>
+
+  <main>
+    <div id="error" class="error" role="alert" hidden>
+      <strong>Invalid configuration (config.json)</strong>
+      <ul></ul>
+    </div>
+
+    <section class="stage-card">
+      <div id="stage"></div>
+      <p class="hint">Click or drag on the forest to start new fires.</p>
+    </section>
+
+    <aside id="controls" class="panel" hidden>
+      <p id="status" class="status" aria-live="polite"></p>
+
+      <div class="buttons">
+        <button id="toggle" class="primary" type="button" aria-pressed="true">Pause</button>
+        <button id="step" type="button">Step</button>
+        <button id="restart" type="button">Restart</button>
+      </div>
+
+      <label class="slider">
+        <span>Speed <output id="speed-value"></output></span>
+        <input id="speed" type="range" min="1" max="30" step="1">
+      </label>
+      <label class="slider">
+        <span>Spread probability <output id="probability-value"></output></span>
+        <input id="probability" type="range" min="0" max="1" step="0.05">
+      </label>
+
+      <dl class="stats">
+        <div><dt>Step</dt><dd id="stat-step">0</dd></div>
+        <div><dt><i class="dot tree"></i>Trees</dt><dd id="stat-trees">0</dd></div>
+        <div><dt><i class="dot fire"></i>Burning</dt><dd id="stat-burning">0</dd></div>
+        <div><dt><i class="dot ash"></i>Ash</dt><dd id="stat-ash">0</dd></div>
+        <div><dt>Burnt</dt><dd id="stat-burnt-pct">0 %</dd></div>
+        <div><dt>Grid</dt><dd id="grid-size"></dd></div>
+      </dl>
+    </aside>
+  </main>
+
+  <footer>
+    <a href="https://github.com/YounesBessa/forest-fire-simulator">Source on GitHub</a> · built with p5.js
+  </footer>
 </body>
 </html>

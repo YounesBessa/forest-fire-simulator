@@ -1,115 +1,182 @@
+/* global Forest, loadJSON, createCanvas, frameRate, background, fill, noStroke, rect, noLoop, loop, redraw,
+   mouseX, mouseY, mouseIsPressed, width, height */
+
+// p5.js sketch: renders the model from forest.js and wires up the controls.
+let config = null;
+let configError = null;
+let grid = null;
+let stepCount = 0;
+let running = true;
+let cellSize = 10;
+let probability = 0.6;
+let treeShades = null;
+
+const $ = (id) => document.getElementById(id);
+
 function preload() {
-  // Load configuration from the JSON file
-  config = loadJSON('config.json');
+  config = loadJSON(
+    'config.json',
+    () => {},
+    () => {
+      configError = ['config.json could not be loaded. Serve the folder over HTTP (see README) and check the JSON syntax.'];
+    },
+  );
 }
 
 function setup() {
-  // Load parameters from the configuration file
-  createCanvas(config.canvasWidth, config.canvasHeight); // Set the canvas size
-  resolution = config.resolution; // Size of each cell in pixels
-  cols = config.dimensions.cols; // Number of columns in the grid
-  rows = config.dimensions.rows; // Number of rows in the grid
-  probabilityOfPropagation = config.probabilityOfPropagation; // Probability of the fire spreading to adjacent cells
-
-  grid = make2DArray(cols, rows); // Make a 2D array representing the grid of cells
-  
-
-  // Initialize the grid and set cells on fire
-  for (let i = 0; i < config.initialFire.length; i++) {
-    let x = config.initialFire[i].x;
-    let y = config.initialFire[i].y;
-    grid[x][y] = 1; // Set the cell on fire
-  }
-
-  // Set a lower frame rate to slow down the animation
-  frameRate(config.frameRate); 
-}
-
-function draw() {
-  background(255); // Set the background color to white
-
-  // Display the current state of the grid
-  for (let i = 0; i < cols; i++) { // Iterates over the columns of the grid
-    for (let j = 0; j < rows; j++) { // Iterates over the rows of the grid
-      // For each cell in the grid, calculate the pixel coordinates where the cell should be drawn on the canvas
-      let x = i * resolution;
-      let y = j * resolution;
-
-      if (grid[i][j] == 1) { // If the cell is on fire
-        fill(255, 0, 0); // Red color for cells on fire
-      } else if (grid[i][j] == 2) { // If the cell is burnt
-        fill(150); // Gray color for burnt cells
-      } else { // If the cell is unburnt
-        fill(124,169,62); // Green color for unburnt cells
-      }
-
-      stroke(0); // Set the color used to draw lines and borders to black
-      rect(x, y, resolution - 1, resolution - 1); // p5.js function that draws a rectangle on the canvas
-    }
-  }
-
-  // Stop the simulation when no cell is on fire anymore
-  if (!grid.some(column => column.includes(1))) {
+  const errors = configError || Forest.validateConfig(config);
+  if (errors.length) {
+    showErrors(errors);
     noLoop();
     return;
   }
 
-  // Create a new 2D array to store the next state
-  let next = make2DArray(cols, rows);
+  cellSize = config.resolution || 10;
+  probability = config.probabilityOfPropagation;
+  const { cols, rows } = config.dimensions;
 
-  // Create an array to collect the cells that will catch fire in this iteration
-  let cellsToIgnite = [];
+  // Canvas size is always derived from the grid, never configured separately.
+  const canvas = createCanvas(cols * cellSize, rows * cellSize);
+  canvas.parent('stage');
+  canvas.mousePressed(igniteUnderMouse);
 
-  // Compute the next state based on the current state (grid)
-  for (let i = 0; i < cols; i++) {
-    for (let j = 0; j < rows; j++) {
-      if (grid[i][j] == 1) { // If the cell is on fire
-        next[i][j] = 2; // Mark the cell as burnt
-        collectFirePropagation(cellsToIgnite, i, j); // Collect the cells to propagate the fire
-      } else { // If the cell is not on fire
-        next[i][j] = grid[i][j]; // Copies the state of the current cell from the original grid (grid) to the corresponding cell in the next array to maintain the state of cells that are not on fire
-      }
-    }
-  }
+  // A fixed, slightly varied shade per tree so the forest does not look flat.
+  treeShades = Array.from({ length: cols }, () =>
+    Array.from({ length: rows }, () => Math.floor(Math.random() * 3)),
+  );
 
-  // Ignite the collected cells
-  for (let cell of cellsToIgnite) {
-    next[cell.x][cell.y] = 1; // Set the neighboring cell on fire
-  }
-
-  // Update the grid with the next state
-  grid = next;
+  setupControls();
+  restart();
 }
 
-function collectFirePropagation(cellsToIgnite, x, y) {
-  // Propagate the fire to the 4 adjacent cells (up, down, left, right) based on the probabilityOfPropagation
-  const neighbors = [
-    {i: 0, j: -1}, // Up
-    {i: 0, j: 1},  // Down
-    {i: -1, j: 0}, // Left
-    {i: 1, j: 0}   // Right
-  ];
+function draw() {
+  if (!grid) return;
+  if (running) {
+    if (stats().burning === 0) {
+      setRunning(false);
+    } else {
+      advance();
+    }
+  }
+  render();
+  if (mouseIsPressed) igniteUnderMouse();
+}
 
-  for (let n of neighbors) {
-    let col = x + n.i; // Calculate the column index of the neighboring cell
-    let row = y + n.j; // Calculate the row index of the neighboring cell
-
-    // Check if the neighboring cell is within the grid boundaries
-    if (col >= 0 && col < cols && row >= 0 && row < rows) {
-      // Check if the neighboring cell is not already on fire and not burnt
-      // Generate a random number between 0 and 1 and compare it to the probabilityOfPropagation
-      // If the random number is smaller than the probabilityOfPropagation, collect the neighboring cell to ignite
-      if (grid[col][row] == 0 && random() < probabilityOfPropagation) {
-        cellsToIgnite.push({x: col, y: row}); // Collect the neighboring cell to ignite
+function render() {
+  const { cols, rows } = config.dimensions;
+  background(24, 28, 24);
+  noStroke();
+  const gap = cellSize >= 6 ? 1 : 0;
+  for (let x = 0; x < cols; x++) {
+    for (let y = 0; y < rows; y++) {
+      const cell = grid[x][y];
+      if (cell === Forest.BURNING) {
+        const flicker = Math.random() * 60;
+        fill(240, 90 + flicker, 30);
+      } else if (cell === Forest.ASH) {
+        fill(82, 82, 86);
+      } else {
+        const shade = treeShades[x][y];
+        fill(54 + shade * 10, 128 + shade * 14, 58 + shade * 6);
       }
+      rect(x * cellSize, y * cellSize, cellSize - gap, cellSize - gap, gap ? 2 : 0);
     }
   }
 }
 
-function make2DArray(cols, rows) {
-  let arr = new Array(cols); // Create a 1D array with a length equal to the number of columns
-  for (let i = 0; i < arr.length; i++) { // Iterate over each element in the 1D array where each element represents a column
-    arr[i] = new Array(rows).fill(0); // Create a new 1D array for each column with a length equal to the number of rows and initialize each element to 0 (unburnt cell)
+function advance() {
+  grid = Forest.step(grid, probability);
+  stepCount++;
+  updateStats();
+}
+
+function restart() {
+  grid = Forest.fromConfig(config);
+  stepCount = 0;
+  updateStats();
+  setRunning(true);
+}
+
+function stats() {
+  return Forest.stats(grid);
+}
+
+function igniteUnderMouse() {
+  if (!grid || mouseX < 0 || mouseY < 0 || mouseX >= width || mouseY >= height) return;
+  const x = Math.floor(mouseX / cellSize);
+  const y = Math.floor(mouseY / cellSize);
+  if (Forest.ignite(grid, x, y)) {
+    updateStats();
+    if (!running) redraw();
   }
-  return arr; // Return the resulting 2D array after initializing all columns and rows
+}
+
+function setRunning(value) {
+  running = value;
+  const button = $('toggle');
+  button.textContent = running ? 'Pause' : 'Start';
+  button.setAttribute('aria-pressed', String(running));
+  $('step').disabled = running;
+  updateStats();
+}
+
+function setupControls() {
+  $('controls').hidden = false;
+
+  $('toggle').addEventListener('click', () => {
+    if (!running && stats().burning === 0) restart();
+    else setRunning(!running);
+  });
+  $('step').addEventListener('click', () => {
+    if (stats().burning > 0) advance();
+  });
+  $('restart').addEventListener('click', restart);
+
+  const speed = $('speed');
+  speed.value = config.frameRate || 9;
+  const applySpeed = () => {
+    frameRate(Number(speed.value));
+    $('speed-value').textContent = `${speed.value} steps/s`;
+  };
+  speed.addEventListener('input', applySpeed);
+  applySpeed();
+
+  const prob = $('probability');
+  prob.value = probability;
+  const applyProbability = () => {
+    probability = Number(prob.value);
+    $('probability-value').textContent = `${Math.round(probability * 100)} %`;
+  };
+  prob.addEventListener('input', applyProbability);
+  applyProbability();
+
+  $('grid-size').textContent = `${config.dimensions.cols} × ${config.dimensions.rows}`;
+}
+
+function updateStats() {
+  if (!grid) return;
+  const s = stats();
+  $('stat-step').textContent = stepCount;
+  $('stat-trees').textContent = s.trees;
+  $('stat-burning').textContent = s.burning;
+  $('stat-ash').textContent = s.ash;
+  $('stat-burnt-pct').textContent = `${Math.round((s.ash / s.total) * 100)} %`;
+
+  let status;
+  if (s.burning === 0) status = stepCount === 0 ? 'No fire yet. Click the forest to start one.' : `Fire is out after ${stepCount} steps.`;
+  else status = running ? 'Fire spreading…' : 'Paused';
+  $('status').textContent = status;
+}
+
+function showErrors(errors) {
+  const box = $('error');
+  box.hidden = false;
+  const list = box.querySelector('ul');
+  list.replaceChildren(
+    ...errors.map((message) => {
+      const li = document.createElement('li');
+      li.textContent = message;
+      return li;
+    }),
+  );
 }

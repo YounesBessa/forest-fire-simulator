@@ -1,0 +1,12 @@
+{
+  "name": "forest-fire-simulator",
+  "private": true,
+  "description": "Forest fire spreading on a grid, rendered with p5.js",
+  "scripts": {
+    "start": "npx --yes serve -l 8000 .",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
