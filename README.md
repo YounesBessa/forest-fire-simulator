@@ -26,7 +26,7 @@ A small browser simulation of a forest fire spreading across a grid, written in 
 ## Tech stack
 
 - HTML + vanilla JavaScript
-- p5.js 1.4.0 (loaded from the cdnjs CDN)
+- p5.js 1.11.13, the latest 1.x release (loaded from the cdnjs CDN, pinned with a Subresource Integrity hash). p5.js 2.x removed `preload()`, which this sketch uses, so it stays on the maintained 1.x line.
 - No build step, no dependencies to install
 
 ## Project structure
