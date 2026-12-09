@@ -2,7 +2,7 @@
 
 A browser simulation of a forest fire spreading across a grid, step by step, where you can pause, step, restart, tune the spread probability and click to start new fires.
 
-<!-- DEMO: https://... -->
+**Live demo:** https://forest-fire.demo.younesbessa.com
 
 ![Screenshot](docs/screenshots/main.png)
 
