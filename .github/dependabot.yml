@@ -1,0 +1,12 @@
+# Dependabot: monthly version updates, minor and patch grouped into one PR.
+# The project has no npm dependencies, so only the workflow actions are tracked.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
